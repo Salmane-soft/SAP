@@ -1,0 +1,211 @@
+(* ========================================================================== *)
+(* Student Starter Skeleton: Betaflight Battery Suite in Classical Heptagon   *)
+(*                                                                            *)
+(* Keep the top-level signature `battery_system_step` unchanged so the SIL    *)
+(* test harness links cleanly.                                                *)
+(* ========================================================================== *)
+
+open Battery_ext
+open Battery_types
+
+(* -------------------------------------------------------------------------- *)
+(* Participant 1: Voltage ADC Scaling, Dual PT1 Filtering & Stability Check   *)
+(* Reference: ref_pt1_apply, ref_voltage_adc_to_cv, ref_update_battery_voltage*)
+(* -------------------------------------------------------------------------- *)
+node pt1_filter(x : float; k : float) returns (y : float)
+let
+  (* TODO (Participant 1): y = prev_y +. k *. (x -. prev_y), initialized to 0.0 *)
+  y = x;
+tel
+
+fun voltage_adc_to_cv(
+  adc_sample   : int;
+  vbat_scale   : int;
+  res_div_val  : int;
+  res_div_mult : int;
+  vref_mv      : int
+) returns (cv : int)
+let
+  (* TODO (Participant 1): Scale 12-bit ADC [0..4095] to centivolts (0.01 V) *)
+  cv = 0;
+tel
+
+node update_battery_voltage(
+  cfg      : battery_config;
+  adc_vbat : int
+) returns (
+  v_unfiltered_cv : int;
+  v_display_cv    : int;
+  v_sag_cv        : int;
+  v_stable        : bool
+)
+let
+  (* TODO (Participant 1): Run display & sag PT1 filters on float(adc_vbat),
+     scale raw/display/sag to centivolts when voltage_meter_source = ADC,
+     and compute v_stable = |v_unfiltered_cv - v_display_cv| <= threshold. *)
+  v_unfiltered_cv = 0;
+  v_display_cv    = 0;
+  v_sag_cv        = 0;
+  v_stable        = true;
+tel
+
+(* -------------------------------------------------------------------------- *)
+(* Participant 2: Current Sensing (ADC & Virtual), PT1 & mAh / Wh Integration *)
+(* Reference: ref_current_adc_to_centiamps, ref_virtual_current_centiamps,    *)
+(*            ref_update_battery_current                                      *)
+(* -------------------------------------------------------------------------- *)
+fun current_adc_to_centiamps(
+  adc_sample  : int;
+  ibat_scale  : int;
+  ibat_offset : int;
+  vref_mv     : int
+) returns (centiamps : int)
+let
+  (* TODO (Participant 2): Convert 12-bit current ADC reading to 0.01 A units *)
+  centiamps = 0;
+tel
+
+fun virtual_current_centiamps(
+  armed           : bool;
+  motor_stop      : bool;
+  throttle_offset : int;
+  virt_scale      : int;
+  virt_offset     : int
+) returns (centiamps : int)
+let
+  (* TODO (Participant 2): Quadratic virtual throttle current model *)
+  centiamps = 0;
+tel
+
+node update_battery_current(
+  dt_us           : int;
+  cfg             : battery_config;
+  adc_ibat        : int;
+  armed           : bool;
+  throttle_offset : int;
+  motor_stop      : bool;
+  v_display_cv    : int;
+  battery_present : bool
+) returns (
+  amperage_latest_ca   : int;
+  amperage_filtered_ca : int;
+  mah_drawn            : int;
+  wh_drawn             : float
+)
+let
+  (* TODO (Participant 2): Select ADC (with PT1 filter) or Virtual current,
+     integrate mAh_drawn and watt_hours_drawn across dt_us while battery_present,
+     and reset outputs/accumulators to 0 when not battery_present. *)
+  amperage_latest_ca   = 0;
+  amperage_filtered_ca = 0;
+  mah_drawn            = 0;
+  wh_drawn             = 0.0;
+tel
+
+(* -------------------------------------------------------------------------- *)
+(* Participant 3: Cell Auto-Detection, 4-State Hysteresis Automaton & LVC     *)
+(* Reference: ref_is_voltage_from_battery, ref_auto_detect_cells,             *)
+(*            ref_update_lvc, ref_battery_alerts_step                         *)
+(* -------------------------------------------------------------------------- *)
+fun is_voltage_from_battery(
+  v_display_cv   : int;
+  not_present_cv : int;
+  max_cell_cv    : int
+) returns (is_present : bool)
+let
+  (* TODO (Participant 3): Reject 0V and ~5V USB range (not_present..max_cell or > 2*not_present) *)
+  is_present = false;
+tel
+
+fun auto_detect_cells(
+  v_display_cv : int;
+  max_cell_cv  : int;
+  force_cells  : int
+) returns (cells : int)
+let
+  (* TODO (Participant 3): Use force_cells if > 0, else clamp((v / max_cell) + 1, 1, 6) *)
+  cells = 0;
+tel
+
+node update_lvc(
+  current_time_us : int;
+  lvc_target_pct  : int;
+  voltage_state   : int
+) returns (lvc_pct : int)
+let
+  (* TODO (Participant 3): 10-second linear LVC percentage ramp once StCritical *)
+  lvc_pct = 100;
+tel
+
+node battery_alerts_automaton(
+  current_time_us : int;
+  cfg             : battery_config;
+  armed           : bool;
+  v_display_cv    : int;
+  v_stable        : bool
+) returns (
+  voltage_state : int;
+  cell_count    : int;
+  warn_v_cv     : int;
+  crit_v_cv     : int;
+  lvc_pct       : int
+)
+let
+  (* TODO (Participant 3): Latch cell_count on disarmed stable connect, compute
+     warning/critical + hysteresis voltages, run the 4-state timed automaton
+     (StNotPresent, StOk, StWarning, StCritical — remember `until` before `unless`!),
+     and compute LVC ramp percentage. *)
+  voltage_state = bat_not_present;
+  cell_count    = 0;
+  warn_v_cv     = 0;
+  crit_v_cv     = 0;
+  lvc_pct       = 100;
+tel
+
+(* -------------------------------------------------------------------------- *)
+(* Participant 4: Multi-Rate Sub-Clock Coordination & Consumption Alerts      *)
+(* Reference: ref_calc_remaining_percentage, ref_battery_system_step          *)
+(* -------------------------------------------------------------------------- *)
+fun calc_remaining_percentage(
+  cell_count   : int;
+  capacity_mah : int;
+  mah_drawn    : int;
+  v_display_cv : int;
+  min_cell_cv  : int;
+  max_cell_cv  : int
+) returns (rem_pct : int)
+let
+  (* TODO (Participant 4): Remaining % from capacity_mah (or cell voltage fallback) *)
+  rem_pct = 0;
+tel
+
+fun calc_consumption_state(
+  cell_count             : int;
+  use_consumption_alerts : bool;
+  capacity_mah           : int;
+  rem_pct                : int;
+  warn_pct               : int
+) returns (c_state : int)
+let
+  (* TODO (Participant 4): Consumption alert state (NOT_PRESENT, OK, WARNING, CRITICAL) *)
+  c_state = bat_not_present;
+tel
+
+node battery_system_step(
+  current_time_us : int;
+  cfg             : battery_config;
+  inp             : battery_inputs
+) returns (out : battery_outputs)
+var
+  prev_time_us : int;
+  alerts_clk   : bool;
+let
+  (* Keep at least one fby register so heptc always emits _mem / _reset *)
+  prev_time_us = 0 fby current_time_us;
+  alerts_clk   = inp.alerts_trig;
+
+  (* TODO (Participant 4): Step voltage (50 Hz), step battery_alerts_automaton
+     on `alerts_clk` (5 Hz) using `when` / `whenot` / `merge`, step current (50 Hz),
+     and compute remaining_pct, consumption_state, and max(voltage_state, consumption_state). *)
+  out = init_battery_outputs;
+tel

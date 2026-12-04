@@ -1,0 +1,100 @@
+(* ========================================================================== *)
+(* Data Types & Constants for TASK_BATTERY (Pure Classical Heptagon)          *)
+(* DO NOT MODIFY PUBLIC TYPES/CONSTANTS (used by the test harness).           *)
+(* All records are flat depth-1 with globally unique field names.             *)
+(* ========================================================================== *)
+
+type battery_config = {
+  voltage_meter_source     : int;   (* 0 = NONE, 1 = ADC *)
+  current_meter_source     : int;   (* 0 = NONE, 1 = ADC, 2 = VIRTUAL *)
+  vref_mv                  : int;   (* ADC reference voltage in mV, e.g. 3300 *)
+  vbat_scale               : int;   (* Resistor divider scale, default 110 *)
+  vbat_res_div_val         : int;   (* Resistor divider R2, default 10 *)
+  vbat_res_div_mult        : int;   (* Divider multiplier, default 1 *)
+  vbat_display_lpf_k       : float; (* PT1 gain k for display/alerts voltage filter *)
+  vbat_sag_lpf_k           : float; (* PT1 gain k for fast sag-compensation filter *)
+  vbat_stable_max_delta_cv : int;   (* Stability threshold |unfilt - disp| in 0.01V *)
+  vbat_max_cell_cv         : int;   (* Max cell voltage for auto-detect in 0.01V (430) *)
+  vbat_min_cell_cv         : int;   (* Critical cell voltage in 0.01V (330) *)
+  vbat_warning_cell_cv     : int;   (* Warning cell voltage in 0.01V (350) *)
+  vbat_not_present_cv      : int;   (* Not-present cell threshold in 0.01V (300) *)
+  vbat_hysteresis_cv       : int;   (* Hysteresis margin in 0.01V (e.g. 10) *)
+  force_cell_count         : int;   (* 0 = auto-detect 1S..6S, >0 = forced cells *)
+  duration_for_warning_ms  : int;   (* Sustain duration before StWarning (ms) *)
+  duration_for_critical_ms : int;   (* Sustain duration before StCritical (ms) *)
+  lvc_target_pct           : int;   (* Target throttle % on LVC (100 = disabled) *)
+  ibat_scale               : int;   (* ADC current scale in mV/10A, default 400 *)
+  ibat_offset              : int;   (* ADC current offset in mA, default 0 *)
+  ibat_lpf_k               : float; (* PT1 gain k for ADC current filter *)
+  virt_scale               : int;   (* Virtual current throttle scale *)
+  virt_offset              : int;   (* Virtual current idle offset in 0.01A *)
+  battery_capacity_mah     : int;   (* Nominal pack capacity in mAh (0 = disabled) *)
+  use_consumption_alerts   : bool;  (* Enable capacity-based alerts *)
+  consumption_warning_pct  : int    (* Remaining capacity % warning threshold *)
+}
+
+type battery_inputs = {
+  adc_vbat        : int;   (* Raw 12-bit VBAT ADC reading [0..4095] *)
+  adc_ibat        : int;   (* Raw 12-bit IBAT ADC reading [0..4095] *)
+  armed           : bool;  (* Aircraft armed flag *)
+  throttle_offset : int;   (* Mixer throttle command in [0..1000] *)
+  motor_stop      : bool;  (* True when throttle is low and MOTOR_STOP is active *)
+  alerts_trig     : bool   (* 5 Hz sub-clock trigger (true every 10th 50 Hz tick) *)
+}
+
+type battery_outputs = {
+  vbat_unfiltered_cv   : int;   (* Instantaneous battery voltage in 0.01V *)
+  vbat_display_cv      : int;   (* Display/alerts PT1-filtered voltage in 0.01V *)
+  vbat_sag_cv          : int;   (* Fast PT1-filtered sag voltage in 0.01V *)
+  voltage_stable       : bool;  (* True when |unfiltered - display| <= threshold *)
+  amperage_latest_ca   : int;   (* Instantaneous current in 0.01A (centiamps) *)
+  amperage_filtered_ca : int;   (* PT1-filtered current in 0.01A (centiamps) *)
+  mah_drawn            : int;   (* Cumulative capacity drawn in mAh *)
+  watt_hours_drawn     : float; (* Cumulative energy drawn in Wh *)
+  cell_count           : int;   (* Detected/forced cell count (0 when unplugged) *)
+  warning_voltage_cv   : int;   (* Pack warning threshold in 0.01V *)
+  critical_voltage_cv  : int;   (* Pack critical threshold in 0.01V *)
+  remaining_pct        : int;   (* Estimated remaining battery percentage [0..100] *)
+  lvc_percentage       : int;   (* Low-Voltage Cutoff throttle percentage [0..100] *)
+  voltage_state        : int;   (* 0=OK, 1=WARNING, 2=CRITICAL, 3=NOT_PRESENT *)
+  consumption_state    : int;   (* 0=OK, 1=WARNING, 2=CRITICAL, 3=NOT_PRESENT *)
+  battery_state        : int    (* Composite max(voltage_state, consumption_state) *)
+}
+
+(* --- Meter Source Enumerations --- *)
+const voltage_source_none    : int = 0
+const voltage_source_adc     : int = 1
+
+const current_source_none    : int = 0
+const current_source_adc     : int = 1
+const current_source_virtual : int = 2
+
+(* --- Battery State Enumerations (matches Betaflight batteryState_e) --- *)
+const bat_ok                 : int = 0
+const bat_warning            : int = 1
+const bat_critical           : int = 2
+const bat_not_present        : int = 3
+
+(* --- Hardware & Timing Constants --- *)
+const adc_max_raw            : int = 4095
+const max_auto_detect_cells  : int = 6
+const lvc_affect_time_us     : int = 10000000  (* 10 s linear LVC ramp *)
+
+const init_battery_outputs : battery_outputs = {
+  vbat_unfiltered_cv   = 0;
+  vbat_display_cv      = 0;
+  vbat_sag_cv          = 0;
+  voltage_stable       = true;
+  amperage_latest_ca   = 0;
+  amperage_filtered_ca = 0;
+  mah_drawn            = 0;
+  watt_hours_drawn     = 0.0;
+  cell_count           = 0;
+  warning_voltage_cv   = 0;
+  critical_voltage_cv  = 0;
+  remaining_pct        = 0;
+  lvc_percentage       = 100;
+  voltage_state        = 3;
+  consumption_state    = 3;
+  battery_state        = 3
+}
